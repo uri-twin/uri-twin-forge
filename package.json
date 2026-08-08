@@ -1,0 +1,21 @@
+{
+  "name": "@uri-twin/forge",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Reviewed Git forge account inventory and provider-selection digital twin",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./baseline": "./baseline/forge-surface.v1.json",
+    "./schema": "./schemas/forge-account-twin.v1.schema.json",
+    "./proto": "./proto/forge_twin.proto"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@uri-twin/core": "github:uri-twin/uri-twin-core#v0.2.3"
+  },
+  "license": "Apache-2.0",
+  "engines": {"node": ">=20"}
+}

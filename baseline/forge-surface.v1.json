@@ -1,0 +1,86 @@
+{
+  "schema": "uri-twin.baseline/v1",
+  "twin_family": "forge",
+  "version": "1",
+  "summary": "Reviewed provider-neutral account, repository and governance surface for GitHub, GitLab, Gitea/Forgejo and Bitbucket. Live API observations enrich instances but never grant an unreviewed operation.",
+  "environment": {
+    "kind": "git-forge-account",
+    "required_bindings": ["instance_id", "forge_provider"],
+    "optional_bindings": ["workspace"],
+    "isolation": "One map represents one credential-scoped provider instance; cross-provider selection compares independently hashed maps."
+  },
+  "services": [
+    {"id": "github-api", "connector": "urirun-connector-github", "transport": "rest", "discovery_uri": "github://host/account/query/twin", "summary": "GitHub organizations and repositories visible to the credential."},
+    {"id": "gitlab-api", "connector": "urirun-connector-gitlab", "transport": "rest", "discovery_uri": "gitlab://host/account/query/twin", "summary": "GitLab.com or self-managed groups and projects visible to the credential."},
+    {"id": "gitea-api", "connector": "urirun-connector-gitea", "transport": "rest", "discovery_uri": "gitea://host/account/query/twin", "summary": "Gitea or Forgejo organizations and repositories visible to the credential."},
+    {"id": "bitbucket-api", "connector": "urirun-connector-bitbucket", "transport": "rest", "discovery_uri": "bitbucket://host/account/query/twin", "summary": "Bitbucket Cloud workspaces, projects and repositories visible to the credential."}
+  ],
+  "resource_types": [
+    {"id": "forge.scope", "service": "provider-api", "query_uri": "diagit://forge/query/recommend", "identity_fields": ["id", "kind"]},
+    {"id": "forge.repository", "service": "provider-api", "query_uri": "diagit://forge/query/recommend", "identity_fields": ["id", "full_name"]}
+  ],
+  "workflows": {
+    "observe-account": {"requires": ["forge.account.inventory"], "outcome": "The visible account surface is represented by a bounded, secret-free twin fact."},
+    "close-change-request": {"requires": ["forge.change-request.close"], "outcome": "A change request is closed only after exact-head validation and independent readback."},
+    "retire-branch": {"requires": ["forge.branch.archive", "forge.branch.delete"], "outcome": "A branch is archived at the expected commit before deletion."},
+    "restore-branch": {"requires": ["forge.branch.restore"], "outcome": "An archived branch is restored at the exact recorded commit."}
+  },
+  "credential_handles": {
+    "github-api": {"transport": "rest", "authority": "credential-scoped GitHub resources", "note": "Resolved through GITHUB_TOKEN_REF or a short Vault lease."},
+    "gitlab-api": {"transport": "rest", "authority": "credential-scoped GitLab resources", "note": "Resolved through GITLAB_TOKEN_REF."},
+    "gitea-api": {"transport": "rest", "authority": "credential-scoped Gitea or Forgejo resources", "note": "Resolved through GITEA_TOKEN_REF."},
+    "bitbucket-api": {"transport": "rest", "authority": "credential-scoped Bitbucket workspace resources", "note": "Resolved through BITBUCKET_TOKEN_REF; BITBUCKET_WORKSPACE can bind a scoped token."}
+  },
+  "capabilities": [
+    {
+      "id": "forge.account.inventory", "effect": "query", "transport": "rest", "risk": "R0",
+      "provided_by": [
+        {"connector": "urirun-connector-github", "uri": "github://host/account/query/twin", "requires_credentials": ["github-api"], "requires_bindings": {"forge_provider": "github"}},
+        {"connector": "urirun-connector-gitlab", "uri": "gitlab://host/account/query/twin", "requires_credentials": ["gitlab-api"], "requires_bindings": {"forge_provider": "gitlab"}},
+        {"connector": "urirun-connector-gitea", "uri": "gitea://host/account/query/twin", "requires_credentials": ["gitea-api"], "requires_bindings": {"forge_provider": ["gitea", "forgejo"]}},
+        {"connector": "urirun-connector-bitbucket", "uri": "bitbucket://host/account/query/twin", "requires_credentials": ["bitbucket-api"], "requires_bindings": {"forge_provider": "bitbucket"}}
+      ],
+      "summary": "Bounded account map containing scopes, repository metadata, normalized capabilities and collection completeness."
+    },
+    {
+      "id": "forge.change-request.close", "effect": "command", "transport": "rest", "risk": "R1",
+      "requires_capabilities": ["forge.account.inventory"],
+      "provided_by": [
+        {"connector": "urirun-connector-gitlab", "uri": "gitlab://host/change-request/command/close", "requires_bindings": {"forge_provider": "gitlab"}},
+        {"connector": "urirun-connector-gitea", "uri": "gitea://host/change-request/command/close", "requires_bindings": {"forge_provider": ["gitea", "forgejo"]}},
+        {"connector": "urirun-connector-bitbucket", "uri": "bitbucket://host/change-request/command/close", "requires_bindings": {"forge_provider": "bitbucket"}}
+      ],
+      "summary": "Close an observed PR or MR with an exact-head precondition and readback."
+    },
+    {
+      "id": "forge.branch.archive", "effect": "command", "transport": "rest", "risk": "R1",
+      "requires_capabilities": ["forge.account.inventory"],
+      "provided_by": [
+        {"connector": "urirun-connector-gitlab", "uri": "gitlab://host/branch/command/archive", "requires_bindings": {"forge_provider": "gitlab"}},
+        {"connector": "urirun-connector-gitea", "uri": "gitea://host/branch/command/archive", "requires_bindings": {"forge_provider": ["gitea", "forgejo"]}},
+        {"connector": "urirun-connector-bitbucket", "uri": "bitbucket://host/branch/command/archive", "requires_bindings": {"forge_provider": "bitbucket"}}
+      ],
+      "summary": "Create and verify a deterministic recovery tag at the expected branch head."
+    },
+    {
+      "id": "forge.branch.delete", "effect": "command", "transport": "rest", "risk": "R1",
+      "requires_capabilities": ["forge.branch.archive"],
+      "provided_by": [
+        {"connector": "urirun-connector-gitlab", "uri": "gitlab://host/branch/command/delete", "requires_bindings": {"forge_provider": "gitlab"}},
+        {"connector": "urirun-connector-gitea", "uri": "gitea://host/branch/command/delete", "requires_bindings": {"forge_provider": ["gitea", "forgejo"]}},
+        {"connector": "urirun-connector-bitbucket", "uri": "bitbucket://host/branch/command/delete", "requires_bindings": {"forge_provider": "bitbucket"}}
+      ],
+      "summary": "Delete a branch only after the archive dependency and exact-head verification."
+    },
+    {
+      "id": "forge.branch.restore", "effect": "command", "transport": "rest", "risk": "R1",
+      "requires_capabilities": ["forge.account.inventory"],
+      "provided_by": [
+        {"connector": "urirun-connector-gitlab", "uri": "gitlab://host/branch/command/restore", "requires_bindings": {"forge_provider": "gitlab"}},
+        {"connector": "urirun-connector-gitea", "uri": "gitea://host/branch/command/restore", "requires_bindings": {"forge_provider": ["gitea", "forgejo"]}},
+        {"connector": "urirun-connector-bitbucket", "uri": "bitbucket://host/branch/command/restore", "requires_bindings": {"forge_provider": "bitbucket"}}
+      ],
+      "summary": "Restore a branch from a verified archive tag at the expected commit."
+    }
+  ]
+}

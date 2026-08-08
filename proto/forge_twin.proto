@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package urirun.forge.v1;
+
+import "google/protobuf/timestamp.proto";
+
+message ForgeSubject { string id = 1; string username = 2; string display_name = 3; string account_type = 4; }
+message ForgeScope { string id = 1; string name = 2; string kind = 3; string role = 4; bool private = 5; string url = 6; string parent_id = 7; }
+message ForgeRepository {
+  string id = 1; string full_name = 2; string scope_id = 3; string project_id = 4;
+  string default_branch = 5; string visibility = 6; bool archived = 7; bool fork = 8;
+  string url = 9; string updated_at = 10; uint64 size_bytes = 11; repeated string features = 12;
+}
+message ForgeCollectionState { bool complete = 1; uint32 requests = 2; repeated string errors = 3; bool truncated = 4; }
+message ForgeAccountTwin {
+  string schema = 1; string provider = 2; string instance_id = 3; ForgeSubject subject = 4;
+  repeated ForgeScope scopes = 5; repeated ForgeRepository repositories = 6;
+  map<string, bool> capabilities = 7; ForgeCollectionState collection = 8;
+  string map_hash = 9; google.protobuf.Timestamp observed_at = 10; bool mutation_attempted = 11;
+}

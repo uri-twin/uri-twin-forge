@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/uri-twin/uri-twin-forge/blob/main/schemas/forge-account-twin.v1.schema.json",
+  "title": "urirun.forge-account-twin/v1",
+  "type": "object",
+  "required": ["schema", "provider", "instance_id", "subject", "scopes", "repositories", "capabilities", "counts", "collection", "map_hash", "observed_at", "mutation_attempted"],
+  "properties": {
+    "schema": {"const": "urirun.forge-account-twin/v1"},
+    "provider": {"enum": ["github", "gitlab", "gitea", "forgejo", "bitbucket"]},
+    "instance_id": {"type": "string", "minLength": 1},
+    "subject": {"type": "object"},
+    "scopes": {"type": "array", "items": {"type": "object", "required": ["id"]}},
+    "repositories": {"type": "array", "items": {"type": "object", "required": ["id", "full_name"]}},
+    "capabilities": {"type": "object", "additionalProperties": {"type": "boolean"}},
+    "counts": {"type": "object", "required": ["scopes", "repositories"]},
+    "collection": {"type": "object", "required": ["complete", "requests", "errors", "truncated"]},
+    "map_hash": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "observed_at": {"type": "string", "format": "date-time"},
+    "mutation_attempted": {"const": false}
+  }
+}
